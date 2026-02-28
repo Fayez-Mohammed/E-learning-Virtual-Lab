@@ -43,7 +43,7 @@ namespace Base.API.Controllers
             if (gradeDtos == null || !gradeDtos.Any())
                 return BadRequest("No grades provided.");
 
-            var teacherId = GetCurrentTeacherProfileId();
+            var teacherId =await GetCurrentTeacherProfileId();
             if (teacherId == null) return Unauthorized("Teacher profile not found.");
 
             foreach (var dto in gradeDtos)
@@ -68,7 +68,7 @@ namespace Base.API.Controllers
                     {
                         StudentId = dto.StudentId,
                         SubjectId = dto.SubjectId,
-                        TeacherId = teacherId,
+                        TeacherId = teacherId ,
                         GradeValue = dto.GradeValue,
                         GradeType = dto.GradeType,
                         DateRecorded = DateTime.UtcNow

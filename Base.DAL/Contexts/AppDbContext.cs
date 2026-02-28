@@ -75,7 +75,7 @@ namespace Base.DAL.Contexts
                 }
             }
 
-            return base.SaveChangesAsync(cancellationToken);
+            return await base.SaveChangesAsync(cancellationToken);
         }
 
         #region DBSets

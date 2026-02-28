@@ -45,7 +45,7 @@ namespace Base.API.Controllers
         public async Task<IActionResult> GetStudentsInClassroom([FromQuery] string classroomId)
         {
             // 1. Identify the Teacher
-            var teacherId = GetCurrentTeacherProfileId();
+            var teacherId =await GetCurrentTeacherProfileId();
             if (teacherId == null) return Unauthorized("Teacher profile not found.");
 
             // 2. Validate Access (Optional but Recommended)
