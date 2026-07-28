@@ -1,6 +1,6 @@
 ﻿namespace Base.API.DTOs
 {
-    internal class TeacherSubjectLessonAttachmentDTO
+    public class TeacherSubjectLessonAttachmentDTO
     {
         public string Id { get; set; }
         public string TeacherSubjectLessonId { get; set; }

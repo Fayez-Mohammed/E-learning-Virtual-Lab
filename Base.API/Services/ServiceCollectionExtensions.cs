@@ -1,7 +1,9 @@
 ﻿using Base.API.Authorization;
 using Base.API.Filters;
+using Base.API.Services.Interfaces;
 using Base.DAL.Contexts;
 using Base.DAL.Models.BaseModels;
+using Base.DAL.Models.SystemModels;
 using Base.Repo.Implementations;
 using Base.Repo.Interfaces;
 using Base.Services.Implementations;
@@ -10,19 +12,18 @@ using Hangfire;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
-using System.Text;
-using System;
-using System.Linq;
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.Identity.UI.Services;
-using Base.DAL.Models.SystemModels;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using System;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
 
 namespace Base.API.Services
 {
@@ -235,6 +236,27 @@ namespace Base.API.Services
             services.AddScoped<IUserProfileService, UserProfileService>();
             services.AddScoped<IAuthorizationHandler, ActiveUserHandler>();
             services.AddScoped<IUploadImageService, UploadImageService>();
+            services.AddScoped<IAttachmentService, AttachmentService>();
+            services.AddScoped<IAttendanceService, AttendanceService>();
+            services.AddScoped<IClassroomsAdminService, ClassroomsAdminService>();
+            services.AddScoped<IClassroomsService, ClassroomsService>();
+            services.AddScoped<IGetAllInfoService, GetAllInfoService>();
+            services.AddScoped<IEducationalStagesAdminService, EducationalStagesAdminService>();
+            services.AddScoped<ILessonsService, LessonsService>();
+            services.AddScoped<IGradesService, GradesService>();
+            services.AddScoped<IParentAccountsService, ParentAccountsService>();
+            services.AddScoped<IParentService, ParentService>();
+            services.AddScoped<IScheduleAdminService, ScheduleAdminService>();
+            services.AddScoped<IScheduleService, ScheduleService>();
+            services.AddScoped<ISchoolsManagementSystemAdminService, SchoolsManagementSystemAdminService>();
+            services.AddScoped<ISchoolAdminProfileService, SchoolAdminProfileService>();
+            services.AddScoped<IStudentAccountService, StudentAccountService>();
+            services.AddScoped<ISchoolRegistrationService, SchoolRegistrationService>();
+            services.AddScoped<IStudentService, StudentService>();
+            services.AddScoped<ISubjectsAdminService, SubjectsAdminService>();
+            services.AddScoped<ITeacherAccountService, TeacherAccountService>();
+            services.AddScoped<ISystemAdminUsersService, SystemAdminUsersService>();
+            services.AddScoped<IUserManagementService, UserManagementService>();
 
             // -----------------------
             // إذا كان لديك أي service صغيرة stateless → استخدم Transient

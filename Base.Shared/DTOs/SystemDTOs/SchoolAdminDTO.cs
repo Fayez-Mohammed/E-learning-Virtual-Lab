@@ -1,5 +1,4 @@
-﻿using Base.DAL.Models.BaseModels;
-using Base.DAL.Models.SystemModels;
+﻿
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Base.API.DTOs

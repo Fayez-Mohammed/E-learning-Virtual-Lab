@@ -1,10 +1,7 @@
 using Base.API.DTOs;
-using Base.DAL.Models.BaseModels;
-using Base.DAL.Models.SystemModels;
-using Base.Repo.Interfaces;
+using Base.API.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using RepositoryProject.Specifications;
 
 namespace Base.API.Controllers
 {
@@ -13,11 +10,11 @@ namespace Base.API.Controllers
     [Authorize(Roles = "SchoolTeacher")]
     public class AttendanceController : ControllerBase
     {
-        private readonly IUnitOfWork unitOfWork;
+        private readonly IAttendanceService attendanceService;
 
-        public AttendanceController(IUnitOfWork unitOfWork)
+        public AttendanceController(IAttendanceService attendanceService)
         {
-            this.unitOfWork = unitOfWork;
+            this.attendanceService = attendanceService;
         }
 
         ///////////////// for attendace end point///////////////////////////////////////
@@ -28,36 +25,8 @@ namespace Base.API.Controllers
             if (attendanceDtos == null || !attendanceDtos.Any())
                 return BadRequest("No attendance records provided.");
 
-            foreach (var dto in attendanceDtos)
-            {
-                var spec = new BaseSpecification<Attendance>(a =>
-                    a.StudentId == dto.StudentId &&
-                    a.ScheduleId == dto.ScheduleId &&
-                    a.Date.Date == dto.Date.Date);
+            await attendanceService.SaveOrUpdateAttendanceBatchAsync(attendanceDtos);
 
-                var existing = await unitOfWork.Repository<Attendance>().GetEntityWithSpecAsync(spec);
-
-                if (existing != null)
-                {
-                    existing.IsPresent = dto.IsPresent;
-                    existing.Notes = dto.Notes;
-                    await unitOfWork.Repository<Attendance>().UpdateAsync(existing);
-                }
-                else
-                {
-                    var attendance = new Attendance
-                    {
-                        StudentId = dto.StudentId,
-                        ScheduleId = dto.ScheduleId,
-                        Date = dto.Date,
-                        IsPresent = dto.IsPresent,
-                        Notes = dto.Notes
-                    };
-                    await unitOfWork.Repository<Attendance>().AddAsync(attendance);
-                }
-            }
-
-            await unitOfWork.CompleteAsync();
             return Ok(new { Message = "Attendance records saved/updated successfully." });
         }
     }

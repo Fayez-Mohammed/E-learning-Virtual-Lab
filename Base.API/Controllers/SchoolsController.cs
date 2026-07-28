@@ -1,50 +1,34 @@
-﻿using Base.API.DTOs;
-using Base.DAL.Models.SystemModels;
-using Base.Repo.Implementations;
-using Base.Repo.Interfaces;
+using Base.API.DTOs;
+using Base.API.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using RepositoryProject.Specifications;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Base.API.Controllers
 {
     [Route("api/[controller]")]
-
+    [ApiController]
     public class SchoolsController : ControllerBase
     {
-        private readonly IUnitOfWork unitOfWork;
+        private readonly ISchoolRegistrationService schoolRegistrationService;
 
-        public SchoolsController(IUnitOfWork unitOfWork)
+        public SchoolsController(ISchoolRegistrationService schoolRegistrationService)
         {
-            this.unitOfWork = unitOfWork;
+            this.schoolRegistrationService = schoolRegistrationService;
         }
+
         /// <summary>
         /// Register a new school
         /// </summary>
         /// <param name="schoolDTO"></param>
         /// <returns></returns>
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody]CreateSchoolRequestDTO schoolDTO)
+        public async Task<IActionResult> Register([FromBody] CreateSchoolRequestDTO schoolDTO)
         {
-            School school = new School
-            {
-                Name = schoolDTO.Name,
-                Email = schoolDTO.Email,
-                AddressCountry = schoolDTO.AddressCountry,
-                AddressGovernRate = schoolDTO.AddressGovernRate,
-                AddressCity = schoolDTO.AddressCity,
-                AddressLocation = schoolDTO.AddressLocation,
-                Phone = schoolDTO.Phone,
-            };
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-            await unitOfWork.Repository<School>().AddAsync(school);
-            await unitOfWork.CompleteAsync();
+            await schoolRegistrationService.RegisterSchoolAsync(schoolDTO);
+
             return Ok(new { Message = "School registered successfully" });
         }
-
-        
     }
 }

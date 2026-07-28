@@ -1,8 +1,5 @@
-using Base.DAL.Models.BaseModels;
-using Base.DAL.Models.SystemModels;
-using Base.Repo.Interfaces;
+using Base.API.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Base.API.Controllers
@@ -12,14 +9,11 @@ namespace Base.API.Controllers
     [Authorize(Roles = "SchoolAdmin")]
     public class UserManagementController : ControllerBase
     {
-        private readonly IUnitOfWork unitOfWork;
-        private readonly UserManager<ApplicationUser> userManager;
+        private readonly IUserManagementService userManagementService;
 
-        public UserManagementController(IUnitOfWork unitOfWork,
-            UserManager<ApplicationUser> userManager)
+        public UserManagementController(IUserManagementService userManagementService)
         {
-            this.unitOfWork = unitOfWork;
-            this.userManager = userManager;
+            this.userManagementService = userManagementService;
         }
 
         /// <summary>
@@ -30,17 +24,11 @@ namespace Base.API.Controllers
         [HttpPut("users/{userId}/activate")]
         public async Task<IActionResult> ActivateUserAccount(string userId)
         {
-            var user = await userManager.FindByIdAsync(userId);
-            if (user == null)
-                return NotFound("User not found");
+            if (string.IsNullOrWhiteSpace(userId))
+                return BadRequest("User id is required");
 
-            user.IsActive = true;
-            var result = await userManager.UpdateAsync(user);
+            await userManagementService.ActivateUserAccountAsync(userId);
 
-            if (!result.Succeeded)
-                return BadRequest(new { Message = "Activation failed", Errors = result.Errors });
-
-            await unitOfWork.CompleteAsync();
             return Ok(new { Message = "User account activated successfully" });
         }
 
@@ -52,17 +40,11 @@ namespace Base.API.Controllers
         [HttpPut("users/{userId}/deactivate")]
         public async Task<IActionResult> DeactivateUserAccount(string userId)
         {
-            var user = await userManager.FindByIdAsync(userId);
-            if (user == null)
-                return NotFound("User not found");
+            if (string.IsNullOrWhiteSpace(userId))
+                return BadRequest("User id is required");
 
-            user.IsActive = false;
-            var result = await userManager.UpdateAsync(user);
+            await userManagementService.DeactivateUserAccountAsync(userId);
 
-            if (!result.Succeeded)
-                return BadRequest(new { Message = "Deactivation failed", Errors = result.Errors });
-
-            await unitOfWork.CompleteAsync();
             return Ok(new { Message = "User account deactivated successfully" });
         }
     }

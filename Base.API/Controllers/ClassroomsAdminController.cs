@@ -1,11 +1,9 @@
 using Base.API.DTOs;
-using Base.DAL.Models.BaseModels;
-using Base.DAL.Models.SystemModels;
-using Base.Repo.Interfaces;
+using Base.API.Services.Interfaces;
 using Base.Shared.DTOs;
+using Base.Shared.Responses.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using RepositoryProject.Specifications;
 using System.Security.Claims;
 
 namespace Base.API.Controllers
@@ -15,11 +13,11 @@ namespace Base.API.Controllers
     [Authorize(Roles = "SchoolAdmin")]
     public class ClassroomsAdminController : ControllerBase
     {
-        private readonly IUnitOfWork unitOfWork;
+        private readonly IClassroomsAdminService classroomsAdminService;
 
-        public ClassroomsAdminController(IUnitOfWork unitOfWork)
+        public ClassroomsAdminController(IClassroomsAdminService classroomsAdminService)
         {
-            this.unitOfWork = unitOfWork;
+            this.classroomsAdminService = classroomsAdminService;
         }
 
         // ============= CRUD Operations for Classrooms =============
@@ -31,29 +29,9 @@ namespace Base.API.Controllers
         public async Task<IActionResult> GetClassrooms([FromQuery] string educationalStageId)
         {
             if (string.IsNullOrEmpty(educationalStageId))
-            {
-                return BadRequest("Invalid educational stage ID.");
-            }
+                throw new BadRequestException("Invalid educational stage ID.");
 
-            var repo = unitOfWork.Repository<Classroom>();
-            var spec = new BaseSpecification<Classroom>(c => c.EducationalStageId == educationalStageId);
-            var classrooms = await repo.ListAsync(spec);
-
-            if (classrooms == null || !classrooms.Any())
-            {
-                return Ok(new List<ClassroomResponseDTO>());
-            }
-
-            var classroomDTOs = classrooms.Select(c => new ClassroomResponseDTO
-            {
-                Id = c.Id,
-                Name = c.Name,
-                Capacity = c.Capacity,
-                SchoolId = c.SchoolId,
-                EducationalStageId = c.EducationalStageId,
-                EducationalStageName = c.EducationalStage?.Name
-            }).ToList();
-
+            var classroomDTOs = await classroomsAdminService.GetClassroomsAsync(educationalStageId);
             return Ok(classroomDTOs);
         }
 
@@ -64,33 +42,13 @@ namespace Base.API.Controllers
         public async Task<IActionResult> AddClassroom([FromBody] CreateClassroomDTO classroomDTO)
         {
             if (classroomDTO == null)
-            {
-                return BadRequest("Invalid classroom data.");
-            }
+                throw new BadRequestException("Invalid classroom data.");
 
             var schoolAdminUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (schoolAdminUserId == null)
-                return Unauthorized("Cannot identify the logged-in user.");
+                throw new UnauthorizedException("Cannot identify the logged-in user.");
 
-            var schoolAdminProfileSpec = new BaseSpecification<SchoolAdminProfile>(sap => sap.UserId == schoolAdminUserId);
-            var schoolAdminProfile = await unitOfWork.Repository<SchoolAdminProfile>()
-                .GetEntityWithSpecAsync(schoolAdminProfileSpec, true);
-            var schoolId = schoolAdminProfile?.SchoolId;
-
-            if (string.IsNullOrEmpty(schoolId))
-                return BadRequest("School ID not found for this admin.");
-
-            var classroom = new Classroom
-            {
-                Name = classroomDTO.Name,
-                Capacity = classroomDTO.Capacity,
-                SchoolId = schoolId,
-                EducationalStageId = classroomDTO.EducationalStageId
-            };
-
-            var repo = unitOfWork.Repository<Classroom>();
-            await repo.AddAsync(classroom);
-            await unitOfWork.CompleteAsync();
+            var classroom = await classroomsAdminService.AddClassroomAsync(schoolAdminUserId, classroomDTO);
 
             return Ok(new { Message = "Classroom created successfully", Classroom = classroom });
         }
@@ -102,24 +60,9 @@ namespace Base.API.Controllers
         public async Task<IActionResult> UpdateClassroom([FromBody] ClassroomForUpdateDTO classroomDTO)
         {
             if (classroomDTO == null || string.IsNullOrEmpty(classroomDTO.Id))
-            {
-                return BadRequest("Invalid classroom data.");
-            }
+                throw new BadRequestException("Invalid classroom data.");
 
-            var repo = unitOfWork.Repository<Classroom>();
-            var classroom = await repo.GetByIdAsync(classroomDTO.Id);
-
-            if (classroom == null)
-            {
-                return NotFound("Classroom not found.");
-            }
-
-            classroom.Name = classroomDTO.Name;
-            classroom.Capacity = classroomDTO.Capacity;
-            classroom.EducationalStageId = classroomDTO.EducationalStageId;
-
-            await repo.UpdateAsync(classroom);
-            await unitOfWork.CompleteAsync();
+            var classroom = await classroomsAdminService.UpdateClassroomAsync(classroomDTO);
 
             return Ok(new { Message = "Classroom updated successfully", Classroom = classroom });
         }
@@ -131,21 +74,9 @@ namespace Base.API.Controllers
         public async Task<IActionResult> DeleteClassroom([FromQuery] string id)
         {
             if (string.IsNullOrEmpty(id))
-            {
-                return BadRequest("Invalid classroom ID.");
-            }
+                throw new BadRequestException("Invalid classroom ID.");
 
-            var repo = unitOfWork.Repository<Classroom>();
-
-            var classroom = await repo.GetByIdAsync(id);
-
-            if (classroom == null)
-            {
-                return NotFound("Classroom not found.");
-            }
-
-            await repo.DeleteAsync(classroom);
-            await unitOfWork.CompleteAsync();
+            await classroomsAdminService.DeleteClassroomAsync(id);
 
             return Ok(new { Message = "Classroom deleted successfully." });
         }
@@ -159,47 +90,9 @@ namespace Base.API.Controllers
         public async Task<IActionResult> EnrollStudent([FromBody] EnrollStudentDTO enrollmentDTO)
         {
             if (enrollmentDTO == null)
-            {
-                return BadRequest("Invalid enrollment data.");
-            }
+                throw new BadRequestException("Invalid enrollment data.");
 
-            var studentRepo = unitOfWork.Repository<Student>();
-            var studentSpec = new BaseSpecification<Student>(s => s.Id == enrollmentDTO.StudentId);
-            var student = await studentRepo.GetEntityWithSpecAsync(studentSpec, true);
-
-            if (student == null)
-            {
-                return NotFound("Student not found.");
-            }
-
-            var classroomRepo = unitOfWork.Repository<Classroom>();
-            var classroom = await classroomRepo.GetByIdAsync(enrollmentDTO.ClassroomId);
-
-            if (classroom == null)
-            {
-                return NotFound("Classroom not found.");
-            }
-
-            var stageRepo = unitOfWork.Repository<EducationalStage>();
-            var stage = await stageRepo.GetByIdAsync(enrollmentDTO.EducationalStageId);
-
-            if (stage == null)
-            {
-                return NotFound("Educational stage not found.");
-            }
-
-            var studentStage = new StudentStage
-            {
-                StudentId = enrollmentDTO.StudentId,
-                ClassroomId = enrollmentDTO.ClassroomId,
-                EducationalStageId = enrollmentDTO.EducationalStageId,
-                Year = enrollmentDTO.Year,
-                Status = enrollmentDTO.Status
-            };
-
-            var studentStageRepo = unitOfWork.Repository<StudentStage>();
-            await studentStageRepo.AddAsync(studentStage);
-            await unitOfWork.CompleteAsync();
+            var studentStage = await classroomsAdminService.EnrollStudentAsync(enrollmentDTO);
 
             return Ok(new
             {

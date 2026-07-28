@@ -1,7 +1,5 @@
 using Base.API.DTOs;
-using Base.DAL.Models.BaseModels;
-using Base.DAL.Models.SystemModels;
-using Base.Repo.Interfaces;
+using Base.API.Services.Interfaces;
 using Base.Shared.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,99 +11,50 @@ namespace Base.API.Controllers
     [Authorize(Roles = "SchoolAdmin")]
     public class ScheduleAdminController : ControllerBase
     {
-        private readonly IUnitOfWork unitOfWork;
+        private readonly IScheduleAdminService scheduleAdminService;
 
-        public ScheduleAdminController(IUnitOfWork unitOfWork)
+        public ScheduleAdminController(IScheduleAdminService scheduleAdminService)
         {
-            this.unitOfWork = unitOfWork;
+            this.scheduleAdminService = scheduleAdminService;
         }
 
-        ///////////// Schedule/////////////////////////////
-        ///
         [HttpPost("schedule")]
         public async Task<IActionResult> CreateSchedule([FromBody] ScheduleWithOutIdListDTO dto)
         {
-            if (dto == null)
+            if (dto == null || dto.Schedules == null || !dto.Schedules.Any())
                 return BadRequest("Invalid schedule data.");
 
-            var schedules = dto.Schedules.Select(s => new Schedule
-            {
-                Day = s.Day,
-                SessionNumber = s.SessionNumber,
-                SubjectId = s.SubjectId,
-                TeacherId = s.TeacherId,
-                ClassroomId = s.ClassroomId
-            });
-
-            var repo = unitOfWork.Repository<Schedule>();
-            await repo.AddRangeAsync(schedules);
-            await unitOfWork.CompleteAsync();
+            await scheduleAdminService.CreateScheduleAsync(dto);
 
             return Ok(new { Message = "Schedules created successfully" });
         }
 
-        //        ClassroomId = dto.ClassroomId
-        //    };
-
-        //    var repo = unitOfWork.Repository<Schedule>();
-        //    await repo.AddAsync(schedule);
-        //    await unitOfWork.CompleteAsync();
-
-        //    return Ok(new { Message = "Schedule created successfully", ScheduleId = schedule.Id });
-        //}
-
         [HttpPut("schedule")]
-        public async Task<IActionResult> UpdateSchedule( [FromBody] ScheduleDTO dto)
+        public async Task<IActionResult> UpdateSchedule([FromBody] ScheduleDTO dto)
         {
-            var repo = unitOfWork.Repository<Schedule>();
-            var existing = await repo.GetByIdAsync(dto.Id);
-            if (existing == null)
-                return NotFound("Schedule entry not found.");
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-            existing.Day = dto.Day;
-            existing.SessionNumber = dto.SessionNumber;
-            existing.SubjectId = dto.SubjectId;
-            existing.TeacherId = dto.TeacherId;
-            existing.ClassroomId = dto.ClassroomId;
-
-            await repo.UpdateAsync(existing);
-            await unitOfWork.CompleteAsync();
+            await scheduleAdminService.UpdateScheduleAsync(dto);
 
             return Ok(new { Message = "Schedule updated successfully" });
         }
 
-
         [HttpDelete("schedule")]
-        public async Task<IActionResult> DeleteSchedule([FromQuery]string scheduleId)
+        public async Task<IActionResult> DeleteSchedule([FromQuery] string scheduleId)
         {
-            var repo = unitOfWork.Repository<Schedule>();
-            var existing = await repo.GetByIdAsync(scheduleId);
-            if (existing == null)
-                return NotFound("Schedule entry not found.");
+            if (string.IsNullOrWhiteSpace(scheduleId))
+                return BadRequest("Schedule id is required");
 
-            await repo.DeleteAsync(existing);
-            await unitOfWork.CompleteAsync();
+            await scheduleAdminService.DeleteScheduleAsync(scheduleId);
 
             return Ok(new { Message = "Schedule deleted successfully" });
         }
 
-
         [HttpGet("schedule")]
         public async Task<IActionResult> GetAllSchedules()
         {
-            var repo = unitOfWork.Repository<Schedule>();
-            var schedules = await repo.ListAllAsync();
-
-            var scheduleDTOs = schedules.Select(s => new ScheduleDTO
-            {
-                Id = s.Id,
-                Day = s.Day,
-                SessionNumber = s.SessionNumber,
-                SubjectId = s.SubjectId,
-                TeacherId = s.TeacherId,
-                ClassroomId = s.ClassroomId
-            }).ToList();
-
+            var scheduleDTOs = await scheduleAdminService.GetAllSchedulesAsync();
             return Ok(scheduleDTOs);
         }
     }
