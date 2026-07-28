@@ -88,6 +88,11 @@ namespace Base.API.Controllers
             if (result <= 0) return StatusCode(500, "Failed to update attachment");
             return Ok(new { Message = "Attachment updated successfully" });
         }
+        /// <summary>
+        ///  Retrieves a list of attachments associated with a specific lesson.
+        /// </summary>
+        /// <param name="lessonId">The unique identifier of the lesson for which to retrieve attachments.</param>
+        /// <returns>An <see cref="IActionResult"/> containing a list of attachments associated with the specified lesson.</returns>
 
         [HttpGet("GetAttachmentsByLessonId")]
         public async Task<IActionResult> GetAttachmentsByLessonId([FromQuery] string lessonId)
@@ -104,7 +109,16 @@ namespace Base.API.Controllers
             }).ToList();
             return Ok(attachmentDtos);
         }
-
+        /// <summary>
+        /// Retrieves all lesson attachments associated with the currently authenticated teacher.
+        /// </summary>
+        /// <remarks>This method requires the user to be authenticated. If the user is not found or the
+        /// teacher profile does not exist, the method returns an appropriate error response. The attachments are
+        /// gathered from all lessons associated with the teacher's subjects.</remarks>
+        /// <returns>An <see cref="IActionResult"/> containing a list of <see cref="TeacherSubjectLessonAttachmentDTO"/> objects
+        /// representing the attachments for the lessons taught by the current teacher. Returns an empty list if no
+        /// attachments are found, or an error response if the user is not authenticated or the teacher profile does not
+        /// exist.</returns>
         [HttpGet("GetAllAttachmentsOfCurrentTeacher")]
         public async Task<IActionResult> GetAllAttachmentsOfCurrentTeacher()
         {

@@ -27,7 +27,10 @@ namespace Base.API.Controllers
             this.userManager = userManager;
         }
 
-
+        /// <summary>
+        ///  GET ALL TEACHERS WITH DETAILS
+        /// </summary>
+        /// <returns></returns>
         [HttpGet("Teachers")]
         [AllowAnonymous]
         public async Task<IActionResult> GetTeachers()
@@ -47,7 +50,13 @@ namespace Base.API.Controllers
             return Ok(teacherDTOs);
         }
 
-
+        /// <summary>
+        /// Retrieves a collection of all available subjects, including their identifiers, names, and descriptions.
+        /// </summary>
+        /// <remarks>This method is accessible to all users without authentication. It asynchronously
+        /// fetches the subjects from the repository and formats them for the response.</remarks>
+        /// <returns>An IActionResult containing a collection of subject data transfer objects (DTOs) with Id, Name, and
+        /// Description properties.</returns>
         [HttpGet("Subjects")]
         [AllowAnonymous]
         public async Task<IActionResult> GetSubjects()
@@ -63,7 +72,13 @@ namespace Base.API.Controllers
             return Ok(SubjectsDTOs);
         }
 
-    
+    /// <summary>
+    /// Retrieves a collection of all students, including their full name, email address, and phone number.
+    /// </summary>
+    /// <remarks>This method is accessible to all users, including anonymous ones. Student information is
+    /// fetched asynchronously from the repository.</remarks>
+    /// <returns>An IActionResult containing a collection of student data transfer objects with properties Id, UserId, FullName,
+    /// Email, and Phone.</returns>
         [HttpGet("Students")]
         [AllowAnonymous]
         public async Task<IActionResult> GetStudents()
@@ -85,7 +100,13 @@ namespace Base.API.Controllers
             return Ok(studentDTOs);
         }
 
-
+        /// <summary>
+        /// Retrieves a collection of all classrooms available in the system.
+        /// </summary>
+        /// <remarks>This method is accessible to all users, including anonymous ones. The classroom data
+        /// is fetched asynchronously from the repository.</remarks>
+        /// <returns>An IActionResult containing a collection of anonymous objects, each representing a classroom with Id and
+        /// Name properties.</returns>
 
         [HttpGet("Classes")]
         [AllowAnonymous]
@@ -113,7 +134,14 @@ namespace Base.API.Controllers
         //    return Ok(result);
         //}
 
-
+        /// <summary>
+        /// Retrieves a collection of all parents, including their associated user information such as full name, email,
+        /// and phone number.
+        /// </summary>
+        /// <remarks>This method is accessible without authentication. The returned parent information is
+        /// limited to basic user details and does not include sensitive data.</remarks>
+        /// <returns>An IActionResult containing a collection of parent data transfer objects. Each object includes the parent's
+        /// Id, UserId, FullName, Email, and Phone. Returns an empty collection if no parents are found.</returns>
 
         [HttpGet("Parents")]
         [AllowAnonymous]
