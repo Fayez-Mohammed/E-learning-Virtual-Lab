@@ -21,16 +21,12 @@ internal class Program
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             Args = args,
-            WebRootPath = "wwwroot" // هنا تحددي WebRoot قبل إنشاء الـApp
+            WebRootPath = "wwwroot" 
         });
 
-        // 💡 إضافة الخطوة الوقائية لتعطيل تحويل المطالبات
-        // تمنع إعادة تسمية مطالبات 'sub' إلى 'nameidentifier' في ClaimsPrincipal
         JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
         builder.Services.AddHttpContextAccessor();
 
-        // 💡 إضافة خدمات التحكم في الوصول عبر الأصول (CORS)
-        // 💡 إضافة خدمات الهوية
         builder.Services.AddApplicationServices(builder.Configuration);
 
                     builder.Services.AddEndpointsApiExplorer();
@@ -68,84 +64,61 @@ internal class Program
             }
         }
         #endregion
-        // 💡 تكوين الـ Middleware في الـ HTTP Request Pipeline
-        //  if (app.Environment.IsDevelopment())
-        //   {
         app.UseSwagger();
-        // Inside Program.cs, after app.UseSwagger();
 
         app.UseSwaggerUI(options =>
         {
-            // 1. Set the root path for the UI (so the swagger page opens at the root)
             options.RoutePrefix = string.Empty;
 
-            // 2. CRITICAL: Explicitly set the location of the swagger.json file.
-            // The default endpoint path is usually '/swagger/v1/swagger.json'.
-            // Your error is looking for '/v1/swagger.json' which is wrong.
             options.SwaggerEndpoint("/swagger/v1/swagger.json", "EduGate API V1");
         });
-        //  }
         app.UseMiddleware<TokenBlacklistMiddleware>();
 
         app.UseStaticFiles();
 
-        // 🛡️ فرض HTTPS (أفضل ممارسة)
         app.UseHttpsRedirection();
 
-        // 🌐 استخدام CORS
-        app.UseCors("AllowSpecificOrigin");
+        app.UseCors("DefaultCorsPolicy");
 
-        // 💡 تفعيل Response Compression في الـ Pipeline
         app.UseResponseCompression();
 
-        // 💡 تفعيل Response Caching
         app.UseResponseCaching();
         app.UseRouting();
 
-        // 🛡️ تفعيل المصادقة
         app.UseAuthentication();
 
-        // 🛡️ تفعيل التفويض
         app.UseAuthorization();
 
-        // 💡 إضافة Middleware لمعالجة الأخطاء
         app.UseMiddleware<ErrorHandlingMiddleware>();
 
-        // 💡 إضافة Middleware لتغليف الاستجابات الناجحة
         app.UseMiddleware<SuccessResponseMiddleware>();
 
 
 
         
 
-        // 💡 تعيين الخرائط للمتحكمات
         app.MapControllers();
-        //app.UseHangfireDashboard("/hangfire/index.html");
         app.MapHangfireDashboard("/hangfire", new DashboardOptions
         {
             Authorization = new[] { new AllowAllDashboardAuthorizationFilter() }
         });
 
-        // Cairo timezone
         var cairoTimeZone = TZConvert.GetTimeZoneInfo("Africa/Cairo");
 
-        // 2) 💥 Job تنظيف الـ Blacklist (كل ساعة)
         RecurringJob.AddOrUpdate<CleanupBlacklistedTokensService>(
             "CleanupBlacklistedTokens",
             job => job.ExecuteAsync(),
-            Cron.Hourly, // لو عايزة كل ساعتين: "0 */2 * * *"
+            Cron.Hourly, 
             new RecurringJobOptions
             {
                 TimeZone = cairoTimeZone
             }
         );
-        // 💡 تعيين نقطة النهاية الافتراضية للتعامل مع الطلبات غير المعروفة
         app.MapFallback(async context =>
         {
             throw new NotFoundException("The requested endpoint does not exist.");
         });
 
-        // Hangfire dashboard
      
         app.Run();
     }

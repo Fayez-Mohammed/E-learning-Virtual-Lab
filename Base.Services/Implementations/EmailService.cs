@@ -27,7 +27,6 @@ namespace Base.Services.Implementations
         {
             await _emailSender.SendEmailAsync(to, "Your OTP Code",
                     $"<p>Your OTP verification code is: <b>{otp}</b></p><p>It will expire in 5 minutes.</p>");
-            // يمكن استخدام SMTP أو أي خدمة مثل SendGrid
             _logger.LogInformation($"Sending OTP {otp} to {to}");
             await Task.CompletedTask;
         }

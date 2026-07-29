@@ -30,32 +30,25 @@ namespace Base.API.Services
 
         public async Task<List<StudentDto>> GetStudentsInClassroomAsync(string? userId, string classroomId)
         {
-            // 1. Identify the Teacher
             var teacherId = await GetTeacherProfileIdAsync(userId);
             if (teacherId == null)
                 throw new UnauthorizedException("Teacher profile not found.");
 
-            // 2. Validate Access
-            // Ensure the teacher actually teaches in this classroom (via Schedule).
-            // This prevents Teacher A from snooping on Teacher B's classroom list.
             var accessSpec = new BaseSpecification<Schedule>(s => s.TeacherId == teacherId && s.ClassroomId == classroomId);
             var hasAccess = await unitOfWork.Repository<Schedule>().CountAsync(accessSpec) > 0;
 
             if (!hasAccess)
                 throw new ForbiddenException("You are not scheduled to teach in this classroom.");
 
-            // 3. Fetch Students in the Classroom
-            // We query StudentStages because that links Students <-> Classrooms
             var spec = new BaseSpecification<StudentStage>(ss => ss.ClassroomId == classroomId && ss.Status == "Enrolled");
             spec.AddInclude(ss => ss.Student);
-            spec.AddInclude(ss => ss.Student.User); // Include User to get Name/Email
+            spec.AddInclude(ss => ss.Student.User); 
 
             var studentStages = await unitOfWork.Repository<StudentStage>().ListAsync(spec);
 
             if (studentStages == null || !studentStages.Any())
                 return new List<StudentDto>();
 
-            // 4. Map to DTO
             return studentStages.Select(ss => new StudentDto
             {
                 Id = ss.Student.Id,

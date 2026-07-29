@@ -18,9 +18,6 @@ namespace Base.API.Services
 
         public async Task SaveOrUpdateAttendanceBatchAsync(List<AttendanceDTO> attendanceDtos)
         {
-            // NOTE: this loops one DB round-trip per record (N+1 pattern).
-            // Kept as-is to match original behavior; worth batching into a single
-            // query (e.g. fetch all matching records up front) if this list can get large.
             foreach (var dto in attendanceDtos)
             {
                 var spec = new BaseSpecification<Attendance>(a =>

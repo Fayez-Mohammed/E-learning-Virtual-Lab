@@ -18,7 +18,7 @@ namespace Base.API.Controllers
     [ApiExplorerSettings(IgnoreApi = true)]
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Admin")] // 🔐 مخصص فقط للمسؤولين
+    [Authorize(Roles = "Admin")] 
     public class AdminController : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager;
@@ -33,10 +33,6 @@ namespace Base.API.Controllers
         /// <summary>
         /// Get All Users
         /// </summary>
-        /// <remarks>
-        /// هذا الـ endpoint يعرض جميع المستخدمين الموجودين في قاعدة البيانات.
-        /// يمكن فلترة النتائج حسب الحاجة.
-        /// </remarks>
         /// <returns>قائمة المستخدمين</returns>
         /// <response code="200">All Users</response>
         /// <response code="401">you are not authorized</response>
@@ -47,8 +43,7 @@ namespace Base.API.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAllUsers()
         {
-            // 1. جلب جميع المستخدمين إلى الذاكرة.
-            // يفضل استخدام ToListAsync() إذا كان متاحاً لجعلها عملية IO حقيقية.
+          
             var users = _userManager.Users.ToList();
 
             if (users == null || !users.Any())
@@ -56,25 +51,20 @@ namespace Base.API.Controllers
                 throw new NotFoundException("No users found in the system.");
             }
 
-            // 2. 🛡️ تحسين الكفاءة: جلب جميع الأدوار الخاصة بجميع المستخدمين دفعة واحدة.
-            //    نستخدم .Select() ثم .ToDictionary() لتحويل القائمة إلى قاموس (Dictionary) 
-            //    للتأكد من أن عملية البحث عن الأدوار ستكون سريعة جداً (O(1)).
+           
             var userRolesMap = new Dictionary<string, IList<string>>();
 
             foreach (var user in users)
             {
-                // 💡 لا توجد مشكلة تزامن هنا، حيث يتم تنفيذ استعلام GetRolesAsync بشكل متتالٍ
-                //    (وهو أفضل من التوازي الذي يسبب خطأ DbContext).
+               
                 var roles = await _userManager.GetRolesAsync(user);
                 userRolesMap.Add(user.Id, roles.ToList());
             }
 
-            // 3. بناء النتيجة في الذاكرة (سريعة جداً)
             var result = users.Select(user => new
             {
                 user.Id,
                 user.Email,
-                // 💡 استخدام القاموس للوصول الفوري للأدوار.
                 Roles = userRolesMap.ContainsKey(user.Id) ? userRolesMap[user.Id] : new List<string>()
             });
 
@@ -91,43 +81,33 @@ namespace Base.API.Controllers
             try
             {
                 var profileRepository = _unitOfWork.Repository<UserProfile>();
-                // 1. التحقق الوقائي من حالة التوثيق.
-                //    (مع أن [Authorize] يغطي هذا، لكن التأكد يضيف طبقة وضوح).
+           
                 if (User.Identity == null || !User.Identity.IsAuthenticated)
                 {
                     throw new UnauthorizedException("The user is not authenticated.");
                 }
 
-                // 2. استخدام GetUserAsync لجلب المستخدم من الـ Claims في الـ HttpContext.
-                //    هذا هو الأسلوب الأكثر كفاءة وموصى به في ASP.NET Identity.
+        
                 var user = await _userManager.GetUserAsync(User);
 
                 if (user == null)
                 {
-                    // قد يحدث إذا تم حذف المستخدم من قاعدة البيانات بعد إصدار التوكن.
-                    // (يفضل تسجيل هذه الحالة).
-                    // _logger.LogWarning("GetCurrentUser: User not found for authenticated token.");
                     throw new NotFoundException("User account no longer exists in the system.");
                 }
 
-                // 3. جلب الـ Roles والـ Profile (بقاء نفس منطق جلب البيانات).
                 var roles = await _userManager.GetRolesAsync(user);
 
-                // جلب الـ Profile مع معالجة احتمال عدم وجوده.
                 var profile = await profileRepository.GetByIdAsync(user.Id);
 
-                // 4. بناء الرد مع إزالة البيانات الحساسة غير الضرورية.
                 var result = new
                 {
                     user.Id,
                     user.Email,
                     user.UserName,
-                    // التأكد من أن حقل الإيميل موجود للمستخدم
                     IsEmailConfirmed = user.EmailConfirmed,
                     Roles = roles,
                     Profile = new
                     {
-                        // استخدام Null-Conditional Operator (?.) لمعالجة حالة profile == null
                         //FullName = profile?.FullName,
                         //PhoneNumber = profile?.PhoneNumber,
                     }
@@ -136,9 +116,6 @@ namespace Base.API.Controllers
             }
             catch (Exception ex)
             {
-                // 5. تسجيل الخطأ غير المتوقع وإرجاع 500.
-                // يفضل دائمًا تسجيل الأخطاء (ex) كاملة في نظام التسجيل (Logging System).
-                //_logger.LogError(ex, "GetCurrentUser: An unexpected error occurred while fetching user data.");
                 throw new InternalServerException("Internal server error while processing request.");
             }
         }
@@ -153,7 +130,6 @@ namespace Base.API.Controllers
 
             if (!success)
             {
-                // Either profile not found, or delete failed due to concurrency or user issue
                 throw new NotFoundException($"Failed to delete profile or user with ID '{userID}'.");
             }
 

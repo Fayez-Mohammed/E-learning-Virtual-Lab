@@ -31,7 +31,6 @@ namespace Base.API.Services
     {
         public static IServiceCollection AddApplicationServices(this IServiceCollection services, IConfiguration configuration)
         {
-            // تجزئة التسجيل إلى مجموعات منطقية
             services.AddDatabase(configuration);
             services.AddIdentityServices(configuration);
             services.AddAuthenticationAndJwt(configuration);
@@ -45,10 +44,6 @@ namespace Base.API.Services
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
-        // Database
-        // - ملاحظة: لا تستخدم LazyLoadingProxies افتراضياً (N+1, serialization loops, performance)
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddDbContext<AppDbContext>(options =>
@@ -56,7 +51,6 @@ namespace Base.API.Services
                 options.UseLazyLoadingProxies();
                 options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
                 #if DEBUG
-                // مفيد في بيئة التطوير فقط
                 options.EnableSensitiveDataLogging();
                 #endif
             });
@@ -64,19 +58,12 @@ namespace Base.API.Services
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
-        // Identity
-        // - وضع كل إعدادات Identity في مكان واحد
-        // - فصل خيارات Token lifespans (مثال)
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddIdentityServices(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
-                // Sign-in
                 options.SignIn.RequireConfirmedEmail = true;
 
-                // Password policy - اضبطها حسب متطلبات الأمن بالمؤسسة
                 options.Password.RequireDigit = false;
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
@@ -95,24 +82,16 @@ namespace Base.API.Services
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders();
 
-            // Token lifespan الافتراضي المشترك (يمكن استبداله بمزودات مخصصة بحسب الحاجة)
             services.Configure<DataProtectionTokenProviderOptions>(opt =>
             {
-                opt.TokenLifespan = TimeSpan.FromHours(3); // الافتراضي الآمن لبعض الحالات
+                opt.TokenLifespan = TimeSpan.FromHours(3);
             });
 
-            // إن احتجت lifespans مختلفة (مثال توضيحي) يمكنك تسجيل مزود توكن مخصص
-            // services.Configure<CustomEmailTokenProviderOptions>(...) // مثال متقدم
+            // services.Configure<CustomEmailTokenProviderOptions>(...) 
 
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
-        // Authentication + JWT + External Providers
-        // - استخدم UTF8 للمفتاح
-        // - ClockSkew = TimeSpan.Zero
-        // - Events مع logging (غير حساس في الإنتاج)
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddAuthenticationAndJwt(this IServiceCollection services, IConfiguration configuration)
         {
             var jwtKey = configuration["Auth:Jwt:Key"];
@@ -143,11 +122,9 @@ namespace Base.API.Services
                     ValidAudience = configuration["Auth:Jwt:Audience"],
                     IssuerSigningKey = key,
 
-                    // لا تسمح بالـ clock skew الافتراضي (لتقليل نافذة استغلال توكن منتهي)
                     ClockSkew = TimeSpan.Zero
                 };
 
-                // رسائل مصممة للـ API - لا تظهر تفاصيل كثيرة في الإنتاج
                 options.Events = new JwtBearerEvents
                 {
                     OnChallenge = async context =>
@@ -204,27 +181,13 @@ namespace Base.API.Services
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
-        // Business / Infrastructure services registration
-        // - استخدام HttpClientFactory
-        // - توضيح lifetimes المناسبة
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
         {
 
-            // -----------------------
-            // Memory Cache
-            // -----------------------
             services.AddMemoryCache();
 
-            // -----------------------
-            // Logging (مهم لكل service محتاجة ILogger)
-            // -----------------------
             services.AddLogging();
 
-            // -----------------------
-            // Business Services (معظمها تعتمد على DbContext → Scoped)
-            // -----------------------
             services.AddScoped<IEmailSender, EmailSender>();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -257,23 +220,14 @@ namespace Base.API.Services
             services.AddScoped<ITeacherAccountService, TeacherAccountService>();
             services.AddScoped<ISystemAdminUsersService, SystemAdminUsersService>();
             services.AddScoped<IUserManagementService, UserManagementService>();
+            services.AddScoped<IProfileService, ProfileService>();
+            services.AddScoped<IRolesService, RolesService>();
 
-            // -----------------------
-            // إذا كان لديك أي service صغيرة stateless → استخدم Transient
-            // -----------------------
-            // services.AddTransient<IMyHelperService, MyHelperService>();
-
-            // -----------------------
-            // Configuration
-            // -----------------------
             services.AddSingleton(configuration);
 
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
-        // API behavior, controllers and CORS
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddApiBehavior(this IServiceCollection services, IConfiguration configuration)
         {
             // Controllers + JSON options
@@ -288,35 +242,41 @@ namespace Base.API.Services
 
             services.AddEndpointsApiExplorer();
 
-            // CORS - استخدم قائمة origins من الـ config (آمن وقابل للتغيير لكل بيئة)
             var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? new string[0];
-
             services.AddCors(options =>
             {
                 options.AddPolicy("DefaultCorsPolicy", builder =>
                 {
-                    if (allowedOrigins.Any())
-                    {
-                        builder.WithOrigins(allowedOrigins)
-                            .AllowAnyHeader()
-                            .AllowAnyMethod();
-                    }
-                    else
-                    {
-                        // في حالة التطوير المؤقت فقط - لا تترك هذا في الإنتاج
-                        builder.SetIsOriginAllowed(_ => true)
-                               .AllowAnyHeader()
-                               .AllowAnyMethod();
-                    }
+                    builder.SetIsOriginAllowed(_ => true)
+                           .AllowAnyHeader()
+                           .AllowAnyMethod()
+                           .AllowCredentials();
                 });
             });
+            //services.AddCors(options =>
+            //{
+            //    options.AddPolicy("DefaultCorsPolicy", builder =>
+            //    {
+            //        if (allowedOrigins.Any())
+            //        {
+            //            builder.WithOrigins(allowedOrigins)
+            //                .AllowAnyHeader()
+            //                .AllowAnyMethod();
+            //        }
+            //        else
+            //        {
+            //            // في حالة التطوير المؤقت فقط - لا تترك هذا في الإنتاج
+            //            builder.SetIsOriginAllowed(_ => true)
+            //                   .AllowAnyHeader()
+            //                   .AllowAnyMethod();
+            //        }
+            //    });
+            //});
 
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
         // Swagger with JWT
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddSwaggerWithJwt(this IServiceCollection services)
         {
             services.AddSwaggerGen(options =>
@@ -353,7 +313,6 @@ namespace Base.API.Services
                 // Operation filter to show [Authorize] endpoints (if you have one implemented)
                 options.OperationFilter<AuthorizeCheckOperationFilter>();
 
-                // XML comments are optional - include if you generate XML docs
                 var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
                 var xmlPath = System.IO.Path.Combine(AppContext.BaseDirectory, xmlFile);
                 if (System.IO.File.Exists(xmlPath))
@@ -363,10 +322,7 @@ namespace Base.API.Services
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
         // Hangfire
-        // - استخدم connection string منفصل للحد من التأثير على الـ App DB
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddHangfire(this IServiceCollection services, IConfiguration configuration)
         {
             var hangfireConn = configuration.GetConnectionString("HangfireConnection") ?? configuration.GetConnectionString("DefaultConnection");
@@ -384,9 +340,7 @@ namespace Base.API.Services
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
         // Response caching & compression
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddResponseAndCaching(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddResponseCaching();
@@ -407,9 +361,7 @@ namespace Base.API.Services
             return services;
         }
 
-        // ---------------------------------------------------------------------------------
         // Authorization policies
-        // ---------------------------------------------------------------------------------
         private static IServiceCollection AddAuthorizationPolicies(this IServiceCollection services)
         {
             services.AddAuthorization(options =>
@@ -425,9 +377,7 @@ namespace Base.API.Services
         }
     }
 
-    // ---------------------------------------
-    // LowerCaseNamingPolicy (مثال بسيط)
-    // ---------------------------------------
+    // LowerCaseNamingPolicy  
     public class LowerCaseNamingPolicy : System.Text.Json.JsonNamingPolicy
     {
         public override string ConvertName(string name)
